@@ -194,6 +194,7 @@ FLOWS = {
     "evaluate": evaluate,
     "code": code,
     "all": all_flow,
+    "fetch": fetch,
     "api": api,
 }
 
