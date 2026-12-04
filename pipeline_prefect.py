@@ -5,6 +5,7 @@ Usage:
     python pipeline_prefect.py --flow train
     python pipeline_prefect.py --flow evaluate
     python pipeline_prefect.py --flow code
+    python pipeline_prefect.py --flow api
 """
 
 import argparse
@@ -23,7 +24,11 @@ from model_pipeline import (
 )
 
 # Only check OUR files, otherwise the tools scan venv/ and take forever
-FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
+
+# 0.0.0.0 = reachable from other interfaces (e.g. a browser outside the VM)
+API_HOST = "0.0.0.0"  # nosec B104 - local dev only
+API_PORT = "8000"
 
 TEST_EXAMPLE = """import pandas as pd
 
@@ -120,6 +125,15 @@ def evaluate_model_task(model, X_test, y_test):
     return evaluate_model(model, X_test, y_test)
 
 
+@task(name="Start API (uvicorn)")
+def start_api():
+    """Run the FastAPI server. Blocks until Ctrl+C."""
+    try:
+        run(["uvicorn", "app:app", "--host", API_HOST, "--port", API_PORT])
+    except KeyboardInterrupt:
+        print("API stopped")
+
+
 # ------------------------------- FLOWS -------------------------------------
 @flow(name="fetch")
 def fetch():
@@ -167,6 +181,12 @@ def all_flow():
     evaluate_model_task(model, X_test, y_test)
 
 
+@flow(name="api")
+def api():
+    """Start the REST API (stays running until Ctrl+C)."""
+    start_api()
+
+
 FLOWS = {
     "install": install,
     "train": train,
@@ -174,6 +194,7 @@ FLOWS = {
     "evaluate": evaluate,
     "code": code,
     "all": all_flow,
+    "api": api,
 }
 
 if __name__ == "__main__":
